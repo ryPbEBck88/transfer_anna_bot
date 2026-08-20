@@ -8,6 +8,11 @@ load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 ADMIN_ID = os.getenv("ADMIN_ID", "").strip()
 
+# MAX: токен из «MAX для бизнеса», ID админа — числовой user_id в MAX.
+MAX_BOT_TOKEN = os.getenv("MAX_BOT_TOKEN", "").strip()
+MAX_ADMIN_ID = os.getenv("MAX_ADMIN_ID", "").strip()
+MAX_API_BASE = os.getenv("MAX_API_BASE", "https://platform-api2.max.ru").rstrip("/")
+
 # Первый (уже существующий) сайт. Если не задан — кнопка не показывается.
 SITE_URL = os.getenv("SITE_URL", "").strip()
 SITE_NAME = os.getenv("SITE_NAME", "Сайт").strip() or "Сайт"
