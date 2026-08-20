@@ -1,26 +1,26 @@
 import asyncio
-import os
 
 import aiohttp
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart
-from aiogram.types import (
-    Message,
-    CallbackQuery,
-    ReplyKeyboardMarkup,
-    KeyboardButton,
-    InlineKeyboardMarkup,
-    InlineKeyboardButton,
-)
+from aiogram.types import CallbackQuery, Message
 from dotenv import load_dotenv
 
-from sheets_monitor import run_monitor, fetch_rows, format_row_message, format_order_text
-from sheets_api import delete_row, can_delete
+from config import ADMIN_ID, BOT_TOKEN
+from keyboards import (
+    BTN_ADMIN,
+    BTN_HELP,
+    BTN_MENU,
+    BTN_ORDER,
+    admin_orders_keyboard,
+    delete_order_keyboard,
+    get_reply_keyboard,
+    sites_inline_keyboard,
+)
+from sheets_api import can_delete, delete_row
+from sheets_monitor import fetch_rows, format_order_text, run_monitor
 
 load_dotenv()
-
-BOT_TOKEN = os.getenv("BOT_TOKEN")
-ADMIN_ID = os.getenv("ADMIN_ID")
 
 if not BOT_TOKEN:
     raise SystemExit("Ошибка: задайте BOT_TOKEN в .env")
@@ -37,63 +37,61 @@ def is_admin(user_id: int) -> bool:
     return user_id == admin_id
 
 
-# Клавиатура для обычных пользователей
-user_keyboard = ReplyKeyboardMarkup(
-    keyboard=[
-        [KeyboardButton(text="📋 Главное меню"), KeyboardButton(text="❓ Помощь")],
-    ],
-    resize_keyboard=True,
-)
-
-# Клавиатура для админа (с дополнительными кнопками)
-admin_keyboard = ReplyKeyboardMarkup(
-    keyboard=[
-        [KeyboardButton(text="📋 Главное меню"), KeyboardButton(text="❓ Помощь")],
-        [KeyboardButton(text="⚙️ Админ-панель")],
-    ],
-    resize_keyboard=True,
-)
+def keyboard_for(user_id: int):
+    return get_reply_keyboard(is_admin(user_id))
 
 
-def get_keyboard(user_id: int) -> ReplyKeyboardMarkup:
-    return admin_keyboard if is_admin(user_id) else user_keyboard
+async def send_sites(message: Message, intro: str) -> None:
+    sites_kb = sites_inline_keyboard()
+    if sites_kb is None:
+        await message.reply(
+            "Сайты пока не настроены. Задайте SITE_URL или SITE_TRANSFER_URL в .env"
+        )
+        return
+    await message.reply(intro, reply_markup=sites_kb)
 
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
-    keyboard = get_keyboard(message.from_user.id)
     await message.reply(
-        f"Привет, {message.from_user.first_name}! Добро пожаловать в бота.",
-        reply_markup=keyboard,
+        f"Привет, {message.from_user.first_name}! Добро пожаловать в бота.\n\n"
+        "Нажмите «Заказать трансфер», чтобы открыть сайт и оставить заявку.",
+        reply_markup=keyboard_for(message.from_user.id),
+    )
+    await send_sites(message, "Сайты для заказа:")
+
+
+@dp.message(F.text == BTN_MENU)
+async def main_menu(message: Message):
+    await message.reply(
+        "Выберите действие:",
+        reply_markup=keyboard_for(message.from_user.id),
     )
 
 
-@dp.message(F.text == "📋 Главное меню")
-async def main_menu(message: Message):
-    keyboard = get_keyboard(message.from_user.id)
-    await message.reply("Выберите действие:", reply_markup=keyboard)
-
-
-@dp.message(F.text == "❓ Помощь")
+@dp.message(F.text == BTN_HELP)
 async def help_handler(message: Message):
     await message.reply(
         "Этот бот помогает заказать такси до Абхазии.\n\n"
-        "Перезагрузить бота - /start\n"
-        "Контакт - +79881891086"
+        "🚗 Заказать трансфер — открыть сайты и форму заявки\n"
+        "Перезагрузить бота — /start\n"
+        "Контакт — +79881891086"
     )
 
 
-# Админские кнопки — срабатывают только у админа
-@dp.message(F.text == "⚙️ Админ-панель")
+@dp.message(F.text == BTN_ORDER)
+async def order_handler(message: Message):
+    await send_sites(
+        message,
+        "Выберите сайт. «Трансфер» — https://abkhazia-transfer.ru/",
+    )
+
+
+@dp.message(F.text == BTN_ADMIN)
 async def admin_panel(message: Message):
     if not is_admin(message.from_user.id):
         return
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Последние 5 заказов", callback_data="orders:5")],
-        [InlineKeyboardButton(text="Последние 10 заказов", callback_data="orders:10")],
-        [InlineKeyboardButton(text="Все заказы", callback_data="orders:all")],
-    ])
-    await message.reply("Выберите:", reply_markup=keyboard)
+    await message.reply("Выберите:", reply_markup=admin_orders_keyboard())
 
 
 @dp.callback_query(F.data.startswith("orders:"))
@@ -115,7 +113,6 @@ async def show_orders(callback: CallbackQuery):
         await callback.message.reply("Нет заказов.")
         return
 
-    # Фильтруем пустые строки и считаем номера в таблице (строка 1 = заголовок)
     data_rows = [(i, r) for i, r in enumerate(rows) if r and any(str(c).strip() for c in r)]
     if limit == "5":
         data_rows = data_rows[-5:]
@@ -127,14 +124,7 @@ async def show_orders(callback: CallbackQuery):
     for data_idx, row in data_rows:
         sheet_row = data_idx + 2  # +2: 1=header, 1-based
         text = format_order_text(row)
-
-        if delete_available:
-            kb = InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="🗑 Удалить", callback_data=f"del:{sheet_row}")]
-            ])
-        else:
-            kb = None
-
+        kb = delete_order_keyboard(sheet_row) if delete_available else None
         await callback.message.answer(text, parse_mode="Markdown", reply_markup=kb)
 
 
@@ -162,7 +152,6 @@ async def delete_order(callback: CallbackQuery):
 
 async def main():
     print(f"Бот запущен. Admin ID: {admin_id}")
-    # Запуск мониторинга таблицы в фоне
     asyncio.create_task(run_monitor(bot, admin_id))
     await dp.start_polling(bot)
 
