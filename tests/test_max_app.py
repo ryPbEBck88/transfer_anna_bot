@@ -93,6 +93,7 @@ class MaxAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(PAYLOAD_ADMIN, keyboard_payloads(kb))
         self.assertIn(PAYLOAD_ORDER, keyboard_payloads(kb))
         self.assertIn("Оля", api.sent[0]["text"])
+        self.assertIn("2", api.sent[0]["text"])
 
     async def test_bot_started_shows_admin_panel_for_admin(self):
         api = FakeAPI()

@@ -159,6 +159,7 @@ class MaxApp:
         admin = self._admin(user_id)
         text = (
             f"Привет, {name}! Добро пожаловать в бота.\n\n"
+            f"Ваш user_id: `{user_id}`\n"
             "Нажмите «Заказать трансфер», чтобы открыть сайт и оставить заявку."
         )
         print(f"MAX user_id={user_id} name={name} admin={admin}")
@@ -183,6 +184,14 @@ class MaxApp:
 
         if text in {"/start", "start", "начать"}:
             await self.send_welcome(update)
+            return
+        if text in {"/id", "id"}:
+            await self.send_screen(
+                user_id,
+                chat_id,
+                f"Ваш user_id: `{user_id}`",
+                main_keyboard(admin),
+            )
             return
         if "помощ" in text:
             await self.send_screen(user_id, chat_id, HELP_TEXT, main_keyboard(admin))
