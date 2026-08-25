@@ -130,3 +130,22 @@ class MaxAPI:
             params={"callback_id": callback_id},
             json_body=body,
         )
+
+    async def get_subscriptions(self) -> list[dict]:
+        data = await self._request("GET", "/subscriptions")
+        return list(data.get("subscriptions") or [])
+
+    async def delete_subscription(self, url: str) -> dict:
+        return await self._request("DELETE", "/subscriptions", params={"url": url})
+
+    async def clear_webhooks(self) -> list[str]:
+        """Снимает webhook, иначе Long Polling не получает события."""
+        removed: list[str] = []
+        for item in await self.get_subscriptions():
+            url = str(item.get("url") or "")
+            if not url:
+                continue
+            await self.delete_subscription(url)
+            removed.append(url)
+        return removed
+

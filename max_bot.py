@@ -17,6 +17,7 @@ async def poll_updates(app: MaxApp, api: MaxAPI) -> None:
             data = await api.get_updates(marker=marker, timeout=30, types=types)
             marker = data.get("marker", marker)
             for update in data.get("updates") or []:
+                print(f"MAX событие: {update.get('update_type')}")
                 try:
                     await app.handle_update(update)
                 except Exception as exc:
@@ -58,6 +59,11 @@ async def main() -> None:
         if me is None:
             raise SystemExit(f"MAX API недоступен: {last_error}")
         print(f"MAX-бот запущен: {me.get('name') or me.get('username') or me}")
+        removed = await api.clear_webhooks()
+        if removed:
+            print("Сняты webhook, чтобы работали кнопки:", ", ".join(removed))
+        else:
+            print("Webhook нет, Long Polling активен")
         if admin_id is not None:
             print(f"MAX Admin ID: {admin_id}")
 
