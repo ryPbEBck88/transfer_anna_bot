@@ -4,7 +4,7 @@ import asyncio
 import aiohttp
 
 from config import MAX_ADMIN_ID, MAX_BOT_TOKEN
-from max_api import MaxAPI
+from max_api import MaxAPI, MaxAPIError
 from max_app import MaxApp, parse_admin_id
 from sheets_monitor import run_monitor
 
@@ -39,7 +39,12 @@ async def main() -> None:
     timeout = aiohttp.ClientTimeout(total=60)
     async with aiohttp.ClientSession(timeout=timeout) as session:
         api = MaxAPI(session)
-        me = await api.get_me()
+        try:
+            me = await api.get_me()
+        except MaxAPIError as exc:
+            if exc.status == 401:
+                raise SystemExit("MAX_BOT_TOKEN неверный. Проверьте токен в .env") from exc
+            raise SystemExit(f"MAX API недоступен: {exc}") from exc
         print(f"MAX-бот запущен: {me.get('name') or me.get('username') or me}")
         if admin_id is not None:
             print(f"MAX Admin ID: {admin_id}")

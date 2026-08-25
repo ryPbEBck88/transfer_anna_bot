@@ -1,8 +1,10 @@
+name: site_transfer
+
 services:
   bot:
     build: .
-    image: transfer-anna-bot
-    container_name: transfer-anna-bot
+    image: site_transfer-bot
+    container_name: site_transfer-bot
     env_file:
       - .env
     environment:

@@ -1,10 +1,21 @@
 """Клиент MAX Bot API (platform-api2.max.ru)."""
 import json
+import os
+import ssl
 from typing import Any
 
 import aiohttp
 
 from config import MAX_API_BASE, MAX_BOT_TOKEN
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """Системные CA + сертификаты Минцифры (нужны для platform-api2.max.ru)."""
+    ctx = ssl.create_default_context()
+    bundle = os.environ.get("SSL_CERT_FILE", "/etc/ssl/certs/ca-certificates.crt")
+    if os.path.exists(bundle):
+        ctx.load_verify_locations(cafile=bundle)
+    return ctx
 
 
 class MaxAPIError(RuntimeError):
@@ -19,6 +30,7 @@ class MaxAPI:
         self.session = session
         self.token = token or MAX_BOT_TOKEN
         self.base = (base or MAX_API_BASE).rstrip("/")
+        self._ssl = _ssl_context()
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -43,6 +55,7 @@ class MaxAPI:
             json=json_body,
             headers=self._headers(),
             timeout=timeout,
+            ssl=self._ssl,
         ) as resp:
             text = await resp.text()
             if resp.status >= 400:
