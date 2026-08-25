@@ -39,12 +39,24 @@ async def main() -> None:
     timeout = aiohttp.ClientTimeout(total=60)
     async with aiohttp.ClientSession(timeout=timeout) as session:
         api = MaxAPI(session)
-        try:
-            me = await api.get_me()
-        except MaxAPIError as exc:
-            if exc.status == 401:
-                raise SystemExit("MAX_BOT_TOKEN неверный. Проверьте токен в .env") from exc
-            raise SystemExit(f"MAX API недоступен: {exc}") from exc
+        me = None
+        last_error = None
+        for attempt in range(1, 11):
+            try:
+                me = await api.get_me()
+                break
+            except MaxAPIError as exc:
+                if exc.status == 401:
+                    raise SystemExit("MAX_BOT_TOKEN неверный. Проверьте токен в .env") from exc
+                last_error = exc
+                print(f"MAX API ошибка (попытка {attempt}/10): {exc}")
+                await asyncio.sleep(3)
+            except Exception as exc:
+                last_error = exc
+                print(f"MAX API нет связи (попытка {attempt}/10): {exc}")
+                await asyncio.sleep(3)
+        if me is None:
+            raise SystemExit(f"MAX API недоступен: {last_error}")
         print(f"MAX-бот запущен: {me.get('name') or me.get('username') or me}")
         if admin_id is not None:
             print(f"MAX Admin ID: {admin_id}")
