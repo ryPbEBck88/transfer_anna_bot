@@ -1,0 +1,10 @@
+services:
+  bot:
+    build: .
+    image: transfer-anna-bot
+    container_name: transfer-anna-bot
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+    restart: unless-stopped
