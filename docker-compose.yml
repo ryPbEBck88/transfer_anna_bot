@@ -1,0 +1,13 @@
+name: site_transfer
+
+services:
+  bot:
+    build: .
+    image: site_transfer-bot
+    container_name: site_transfer-bot
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+    restart: unless-stopped
+    network_mode: bridge
