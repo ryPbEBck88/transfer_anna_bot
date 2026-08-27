@@ -6,6 +6,7 @@ import aiohttp
 from config import MAX_ADMIN_ID, MAX_BOT_TOKEN
 from max_api import MaxAPI, MaxAPIError
 from max_app import MaxApp, parse_admin_id
+from max_keyboards import main_keyboard
 from sheets_monitor import run_monitor
 
 
@@ -14,6 +15,9 @@ async def poll_updates(app: MaxApp, api: MaxAPI) -> None:
     types = ["bot_started", "message_created", "message_callback"]
     while True:
         try:
+            stolen = await api.clear_webhooks()
+            if stolen:
+                print("Quiethouse снова повесил webhook, снял:", ", ".join(stolen))
             data = await api.get_updates(marker=marker, timeout=30, types=types)
             marker = data.get("marker", marker)
             for update in data.get("updates") or []:
@@ -80,6 +84,16 @@ async def main() -> None:
 
         if admin_id is not None:
             asyncio.create_task(run_monitor(_Sender(), admin_id))
+            try:
+                await app.send_screen(
+                    admin_id,
+                    None,
+                    "Кнопки навигации. Если снова увидите текст про quiethouse — напишите любое сообщение, меню придёт ещё раз.",
+                    main_keyboard(True),
+                )
+                print(f"Меню отправлено админу {admin_id}")
+            except Exception as exc:
+                print(f"Не удалось отправить меню админу: {exc}")
         await poll_updates(app, api)
 
 
